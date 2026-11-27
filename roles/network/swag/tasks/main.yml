@@ -45,7 +45,11 @@
   notify: restart swag
 
 - name: Configure public suvd workspace vhost and basic auth
-  include_tasks: suvd.yml
+  include_tasks:
+    file: suvd.yml
+    apply:
+      tags:
+        - suvd-workspace
   when: hostvars['wormmon']['enable_suvd_workspace'] | default(false) | bool
   tags:
     - suvd-workspace

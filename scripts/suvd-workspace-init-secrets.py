@@ -52,8 +52,10 @@ def ansible_vault_view(path: Path, dest: Path) -> None:
 def ansible_vault_encrypt_back(plain: Path, dest: Path) -> None:
     tmp = dest.with_suffix(dest.suffix + ".new")
     shutil.copy2(plain, tmp)
+    # ansible.cfg already sets vault_password_file; passing it again
+    # creates two vault-ids named default and encrypt exits 5.
     run(
-        ["ansible-vault", "encrypt", str(tmp), "--vault-password-file", str(REPO / "pass.sh")],
+        ["ansible-vault", "encrypt", str(tmp), "--encrypt-vault-id", "default"],
         cwd=REPO,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,

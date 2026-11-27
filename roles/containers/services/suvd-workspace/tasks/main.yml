@@ -83,7 +83,6 @@
     networks:
       - name: "{{ suvd_workspace_network }}"
     networks_cli_compatible: true
-    purge_networks: true
     published_ports:
       - "{{ ansible_host }}:{{ suvd_workspace_port }}:3000"
     volumes:
@@ -103,6 +102,12 @@
     cpus: "{{ suvd_workspace_cpus }}"
     shm_size: "{{ suvd_workspace_shm_size }}"
   no_log: true
+
+- name: Detach suvd-workspace from the default Docker bridge
+  command: docker network disconnect bridge {{ container_name }}
+  register: suvd_disconnect_bridge
+  changed_when: suvd_disconnect_bridge.rc == 0
+  failed_when: false
 
 - name: Wait for Webtop HTTP port on the LAN bind
   ansible.builtin.wait_for:

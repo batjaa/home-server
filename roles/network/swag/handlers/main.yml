@@ -3,3 +3,8 @@
     name: swag
     state: started
     restart: yes
+
+- name: reload swag
+  shell: docker exec swag nginx -t && docker exec swag nginx -s reload
+  args:
+    executable: /bin/bash
