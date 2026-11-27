@@ -208,13 +208,22 @@ class Handler(BaseHTTPRequestHandler):
             f"{COOKIE_NAME}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0",
         )
 
+    def do_HEAD(self) -> None:  # noqa: N802
+        self._handle(write_body=False)
+
     def do_GET(self) -> None:  # noqa: N802
+        self._handle(write_body=True)
+
+    def _handle(self, write_body: bool) -> None:
         path = urlparse(self.path).path
         if path == "/health":
+            body = b"ok"
             self.send_response(200)
             self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(b"ok")
+            if write_body:
+                self.wfile.write(body)
             return
         if path == "/verify":
             user = parse_token(self._cookie() or "", self.secret)
@@ -237,7 +246,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            if write_body:
+                self.wfile.write(body)
             return
         self.send_response(404)
         self.end_headers()
