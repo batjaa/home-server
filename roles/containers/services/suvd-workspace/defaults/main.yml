@@ -18,3 +18,9 @@ suvd_workspace_backup_schedule: "03:30"
 suvd_workspace_backup_key_dir: /etc/suvd-workspace-backup
 suvd_workspace_backup_user: "{{ username }}"
 suvd_workspace_backup_ssh_port: 22
+
+# Form-login forward-auth (andromon localhost, suvd vhost only).
+suvd_workspace_auth_port: 4181
+suvd_workspace_auth_secret_file: /etc/suvd-auth/session-secret
+suvd_workspace_auth_ttl_days: 30
+

@@ -1,6 +1,7 @@
 ---
-# Public suvd.batjaa.site vhost: SWAG basic auth + fail2ban (nginx-http-auth)
-# + a modest request flood cap. The Webtop container has its own password too.
+# Public suvd.batjaa.site vhost: form-login forward-auth on localhost
+# (suvd-auth) plus the Webtop password. Rate-limited. fail2ban still sees
+# 401s from failed form logins.
 
 - name: Assert SWAG basic-auth secrets exist
   assert:
@@ -30,6 +31,13 @@
     mode: "0600"
   no_log: true
   notify: reload swag
+
+- name: Deploy suvd form-login forward-auth on andromon
+  include_tasks:
+    file: "{{ playbook_dir }}/roles/containers/services/suvd-workspace/tasks/auth.yml"
+    apply:
+      tags:
+        - suvd-workspace
 
 - name: Install suvd request-flood zone (http context)
   template:

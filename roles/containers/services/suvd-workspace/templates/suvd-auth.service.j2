@@ -1,0 +1,27 @@
+[Unit]
+Description=Form-login forward-auth for suvd.{{ host }}
+After=network.target
+
+[Service]
+Type=simple
+User={{ username }}
+Group=users
+Restart=on-failure
+RestartSec=2
+Environment=SUVD_AUTH_LISTEN=127.0.0.1
+Environment=SUVD_AUTH_PORT={{ suvd_workspace_auth_port | default(4181) }}
+Environment=SUVD_AUTH_HTPASSWD={{ docker_dir }}/swag/nginx/.htpasswd_suvd
+Environment=SUVD_AUTH_SECRET_FILE={{ suvd_workspace_auth_secret_file | default('/etc/suvd-auth/session-secret') }}
+Environment=SUVD_AUTH_COOKIE=__Host-_suvd_auth
+Environment=SUVD_AUTH_TTL_DAYS={{ suvd_workspace_auth_ttl_days | default(30) }}
+ExecStart=/usr/bin/python3 /usr/local/lib/suvd-auth/suvd-auth.py
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths={{ docker_dir }}/swag/nginx/.htpasswd_suvd /etc/suvd-auth /usr/local/lib/suvd-auth
+RestrictAddressFamilies=AF_INET AF_UNIX
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

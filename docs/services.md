@@ -31,7 +31,7 @@ ansible -m debug -a "var=<key>" <host>
 | `nextcloud.batjaa.site` | Nextcloud |
 | `photos.batjaa.site` | PhotoPrism |
 | `request.batjaa.site` | Seerr (friend-facing request UI; successor to Overseerr/Jellyseerr) |
-| `suvd.batjaa.site` | Suvd workspace (Webtop desktop, dual basic auth) |
+| `suvd.batjaa.site` | Suvd workspace (Webtop desktop, form login + Webtop password) |
 
 ### Internal-only (Pi-hole local DNS, no Cloudflare CNAME)
 
@@ -494,7 +494,7 @@ see new files on its own. Two config-managed mechanisms cover it:
 ---
 
 
-## Suvd workspace: `https://suvd.batjaa.site` (public, dual basic auth)
+## Suvd workspace: `https://suvd.batjaa.site` (public, form login + Webtop password)
 
 Isolated Linux desktop (linuxserver Webtop + Chrome) on `wormmon` for
 Suvd's resale listings (Vinted, eBay, and similar). It is not a Coolify
@@ -503,16 +503,21 @@ app. The role is `roles/containers/services/suvd-workspace`.
 **Auth:** two different passwords, both generated at deploy and stored in
 the Ansible vault (and 1Password). Never commit or paste them.
 
-- SWAG HTTP basic auth at the vhost. User and password live in
-  `host_vars/andromon/secret.yml` as `suvd_workspace_swag_user` and
-  `suvd_workspace_swag_password`. The htpasswd file is
-  `/opt/docker/data/swag/nginx/.htpasswd_suvd` (bcrypt).
-- Webtop `CUSTOM_USER` / `PASSWORD` on the container. Values live in
+- A form-login page at `https://suvd.batjaa.site/_suvd-auth/login`,
+  served by a localhost `suvd-auth` service on andromon. The browser
+  keeps a 30-day `Secure`/`HttpOnly` cookie after a successful sign-in.
+  Username and password are the existing
+  `suvd_workspace_swag_user` / `suvd_workspace_swag_password` values in
+  `host_vars/andromon/secret.yml` (and the 1Password login
+  `suvd.batjaa.site` in the Family vault). The bcrypt htpasswd file is
+  `/opt/docker/data/swag/nginx/.htpasswd_suvd`.
+- After the form login, Webtop still asks for its own
+  `CUSTOM_USER` / `PASSWORD`. Those live in
   `host_vars/wormmon/secret.yml` as `suvd_workspace_webtop_user` and
   `suvd_workspace_webtop_password`.
-- SWAG fail2ban jail `nginx-http-auth` is already enabled and will ban
-  repeated 401s against this vhost. A modest request-flood cap
-  (`limit_req` 30r/s, `limit_conn` 32) is also in the vhost.
+- The login form is rate-limited (`suvd_login` 8 r/m). The desktop
+  session keeps a modest flood cap (`limit_req` 30 r/s, `limit_conn`
+  32). Failed form logins return HTTP 401.
 - Sharing links and passwordless sudo are disabled in the container.
 
 **Auto-configured:**

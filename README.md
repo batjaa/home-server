@@ -708,7 +708,7 @@ What each thing in the stack is for. Per-service runbooks (config steps not yet 
 | Service | Subdomain | What it does |
 |---|---|---|
 | **Coolify** | `deploy.batjaa.site` | App platform on `wormmon` for side projects. SWAG on `andromon` stays the public edge and proxies the control plane to `wormmon`. Production apps use their own domains, previews use `*.preview.batjaa.site`. See `docs/wormmon-coolify.md`. |
-| **Suvd workspace** | `suvd.batjaa.site` | Isolated Webtop desktop on `wormmon` for Suvd's resale listings. Public, dual basic auth (SWAG + Webtop). Nightly backup to andromon's `/mnt/backup_pool/_suvd_workspace`. See `docs/services.md`. |
+| **Suvd workspace** | `suvd.batjaa.site` | Isolated Webtop desktop on `wormmon` for Suvd's resale listings. Public, form login plus a Webtop password. Nightly backup to andromon's `/mnt/backup_pool/_suvd_workspace`. See `docs/services.md`. |
 
 ### Monitoring
 

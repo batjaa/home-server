@@ -1,5 +1,6 @@
-# HTTP-context zone for the public suvd workspace vhost.
-# Brute-force protection comes from SWAG fail2ban's nginx-http-auth jail.
-# This zone is only a flood cap so a logged-in desktop session is not starved.
+# HTTP-context zones for the public suvd workspace vhost.
+# suvd_flood is a session cap so a logged-in desktop is not starved.
+# suvd_login slows down form-login guesses (failed POSTs also return 401).
 limit_req_zone $binary_remote_addr zone=suvd_flood:10m rate=30r/s;
+limit_req_zone $binary_remote_addr zone=suvd_login:10m rate=8r/m;
 limit_conn_zone $binary_remote_addr zone=suvd_conn:10m;

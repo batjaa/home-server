@@ -1,0 +1,88 @@
+---
+# Localhost form-login forward-auth for the suvd vhost. Runs on andromon
+# next to SWAG (host network), so nginx can auth_request to 127.0.0.1.
+# Does not add a public subdomain or change other vhosts.
+
+- name: Install Python bcrypt stack for suvd-auth
+  apt:
+    name:
+      - python3-passlib
+      - python3-bcrypt
+    state: present
+
+- name: Ensure suvd-auth directories exist
+  file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: /etc/suvd-auth, owner: root, group: "{{ username }}", mode: "0750" }
+    - { path: /usr/local/lib/suvd-auth, owner: root, group: root, mode: "0755" }
+
+- name: Generate suvd-auth session secret if missing
+  ansible.builtin.command:
+    argv:
+      - bash
+      - -c
+      - umask 077 && openssl rand -hex 32 > "$1"
+      - --
+      - "{{ suvd_workspace_auth_secret_file | default('/etc/suvd-auth/session-secret') }}"
+    creates: "{{ suvd_workspace_auth_secret_file | default('/etc/suvd-auth/session-secret') }}"
+  no_log: true
+
+- name: Tighten suvd-auth session secret permissions
+  file:
+    path: "{{ suvd_workspace_auth_secret_file | default('/etc/suvd-auth/session-secret') }}"
+    owner: "{{ username }}"
+    group: users
+    mode: "0600"
+  when: not ansible_check_mode
+  no_log: true
+
+
+- name: Install suvd-auth service script
+  copy:
+    src: "{{ playbook_dir }}/roles/containers/services/suvd-workspace/files/suvd-auth.py"
+    dest: /usr/local/lib/suvd-auth/suvd-auth.py
+    owner: root
+    group: root
+    mode: "0755"
+  register: suvd_auth_script
+
+- name: Install suvd-auth systemd unit
+  template:
+    src: "{{ playbook_dir }}/roles/containers/services/suvd-workspace/templates/suvd-auth.service.j2"
+    dest: /etc/systemd/system/suvd-auth.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: suvd_auth_unit
+
+- name: Reload systemd if suvd-auth unit changed
+  systemd:
+    daemon_reload: true
+  when: suvd_auth_unit.changed
+
+- name: Enable and start suvd-auth
+  systemd:
+    name: suvd-auth.service
+    enabled: true
+    state: started
+  when: not ansible_check_mode
+
+- name: Restart suvd-auth if the script or unit changed
+  systemd:
+    name: suvd-auth.service
+    state: restarted
+  when:
+    - not ansible_check_mode
+    - suvd_auth_script.changed or suvd_auth_unit.changed
+
+- name: Wait for suvd-auth on localhost
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: "{{ suvd_workspace_auth_port | default(4181) }}"
+    timeout: 30
+  when: not ansible_check_mode
