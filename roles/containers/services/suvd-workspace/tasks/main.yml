@@ -20,16 +20,21 @@
       - subnet: "{{ suvd_workspace_subnet }}"
     state: present
 
-- name: Ensure suvd-workspace data directories exist
+- name: Ensure suvd-workspace data directory exists
   file:
-    path: "{{ item }}"
+    path: "{{ suvd_workspace_dir }}"
     state: directory
     owner: "{{ username }}"
     group: users
     mode: "0750"
-  loop:
-    - "{{ suvd_workspace_dir }}"
-    - "{{ suvd_workspace_dir }}/custom-cont-init.d"
+
+- name: Ensure linuxserver custom-cont-init.d hook directory exists
+  file:
+    path: "{{ suvd_workspace_dir }}/custom-cont-init.d"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
 
 - name: Install Chrome bootstrap script
   copy:
@@ -87,6 +92,8 @@
       - "{{ ansible_host }}:{{ suvd_workspace_port }}:3000"
     volumes:
       - "{{ suvd_workspace_dir }}:/config"
+      # linuxserver runs start hooks from /custom-cont-init.d, not /config/custom-cont-init.d.
+      - "{{ suvd_workspace_dir }}/custom-cont-init.d:/custom-cont-init.d:ro"
     env:
       PUID: "{{ guid }}"
       PGID: "{{ guid }}"

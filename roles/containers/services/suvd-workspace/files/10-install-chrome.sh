@@ -3,9 +3,12 @@
 # Runs as root via linuxserver custom-cont-init.d on container start.
 set -euo pipefail
 
-if command -v google-chrome-stable >/dev/null 2>&1; then
+if command -v google-chrome-stable >/dev/null 2>&1 || command -v google-chrome >/dev/null 2>&1; then
+  echo "[custom-init] Google Chrome already installed, skipping"
   exit 0
 fi
+
+echo "[custom-init] Installing google-chrome-stable"
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
