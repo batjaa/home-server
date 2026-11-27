@@ -18,7 +18,7 @@
     group: "{{ item.group }}"
     mode: "{{ item.mode }}"
   loop:
-    - { path: /etc/suvd-auth, owner: root, group: "{{ username }}", mode: "0750" }
+    - { path: /etc/suvd-auth, owner: root, group: users, mode: "0750" }
     - { path: /usr/local/lib/suvd-auth, owner: root, group: root, mode: "0755" }
 
 - name: Generate suvd-auth session secret if missing

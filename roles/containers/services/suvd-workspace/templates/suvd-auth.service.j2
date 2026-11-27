@@ -20,6 +20,7 @@ PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
 ReadOnlyPaths={{ docker_dir }}/swag/nginx/.htpasswd_suvd /etc/suvd-auth /usr/local/lib/suvd-auth
+BindReadOnlyPaths={{ docker_dir }}/swag/nginx/.htpasswd_suvd /etc/suvd-auth
 RestrictAddressFamilies=AF_INET AF_UNIX
 LockPersonality=yes
 
