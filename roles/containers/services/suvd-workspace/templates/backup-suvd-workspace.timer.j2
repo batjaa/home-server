@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly rsync of suvd-workspace from wormmon to backup pool
+
+[Timer]
+OnCalendar=*-*-* {{ suvd_workspace_backup_schedule }}:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

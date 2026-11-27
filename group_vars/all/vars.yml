@@ -179,3 +179,8 @@ photoprism_password: photoprism
 # Home Automation
 #
 enable_homeassistant: false
+
+#
+# Isolated Webtop workspace for Suvd (resale listings). Runs on wormmon.
+#
+enable_suvd_workspace: false

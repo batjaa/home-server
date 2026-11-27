@@ -1,0 +1,186 @@
+---
+# Restricted rsync-over-SSH: andromon pulls, wormmon can only send this volume.
+
+- name: Ensure backup SSH key directory exists on andromon
+  delegate_to: andromon
+  become: true
+  file:
+    path: "{{ suvd_workspace_backup_key_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Generate backup SSH key on andromon if missing
+  delegate_to: andromon
+  become: true
+  command:
+    argv:
+      - ssh-keygen
+      - -t
+      - ed25519
+      - -N
+      - ""
+      - -C
+      - suvd-workspace-backup
+      - -f
+      - "{{ suvd_workspace_backup_key_dir }}/id_ed25519"
+    creates: "{{ suvd_workspace_backup_key_dir }}/id_ed25519"
+
+- name: Read backup public key
+  delegate_to: andromon
+  become: true
+  slurp:
+    src: "{{ suvd_workspace_backup_key_dir }}/id_ed25519.pub"
+  register: suvd_backup_pubkey
+  no_log: true
+
+- name: Scan wormmon SSH host keys for the backup known_hosts file
+  delegate_to: andromon
+  become: true
+  command:
+    argv:
+      - ssh-keyscan
+      - -p
+      - "{{ suvd_workspace_backup_ssh_port | string }}"
+      - -T
+      - "5"
+      - "{{ hostvars['wormmon']['ansible_host'] }}"
+  register: suvd_keyscan
+  changed_when: false
+
+- name: Record wormmon host keys on andromon
+  delegate_to: andromon
+  become: true
+  known_hosts:
+    path: "{{ suvd_workspace_backup_key_dir }}/known_hosts"
+    name: "{{ hostvars['wormmon']['ansible_host'] }}"
+    key: "{{ item }}"
+    state: present
+  loop: "{{ suvd_keyscan.stdout_lines | reject('match', '^#') | list }}"
+
+- name: Tighten permissions on andromon backup key material
+  delegate_to: andromon
+  become: true
+  file:
+    path: "{{ item.path }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ suvd_workspace_backup_key_dir }}/id_ed25519", mode: "0600" }
+    - { path: "{{ suvd_workspace_backup_key_dir }}/id_ed25519.pub", mode: "0644" }
+    - { path: "{{ suvd_workspace_backup_key_dir }}/known_hosts", mode: "0644" }
+
+- name: Ensure rsync is installed on wormmon
+  apt:
+    name: rsync
+    state: present
+
+- name: Ensure wormmon user SSH directory exists
+  file:
+    path: "/home/{{ username }}/.ssh"
+    state: directory
+    owner: "{{ username }}"
+    group: "{{ username }}"
+    mode: "0700"
+
+- name: Authorize andromon to rsync only the workspace volume
+  ansible.builtin.blockinfile:
+    path: "/home/{{ username }}/.ssh/authorized_keys"
+    create: true
+    owner: "{{ username }}"
+    group: "{{ username }}"
+    mode: "0600"
+    marker: "# {mark} ANSIBLE MANAGED suvd-workspace-backup"
+    block: >-
+      restrict,command="rrsync -ro {{ suvd_workspace_dir }}"
+      {{ suvd_backup_pubkey.content | b64decode | trim }}
+  no_log: true
+
+- name: Install backup script on andromon
+  delegate_to: andromon
+  become: true
+  template:
+    src: backup-suvd-workspace.sh.j2
+    dest: /usr/local/sbin/backup-suvd-workspace
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install backup systemd service on andromon
+  delegate_to: andromon
+  become: true
+  template:
+    src: backup-suvd-workspace.service.j2
+    dest: /etc/systemd/system/backup-suvd-workspace.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: suvd_backup_service
+
+- name: Install backup systemd timer on andromon
+  delegate_to: andromon
+  become: true
+  template:
+    src: backup-suvd-workspace.timer.j2
+    dest: /etc/systemd/system/backup-suvd-workspace.timer
+    owner: root
+    group: root
+    mode: "0644"
+  register: suvd_backup_timer
+
+- name: Ensure backup log exists on andromon
+  delegate_to: andromon
+  become: true
+  file:
+    path: /var/log/backup-suvd-workspace.log
+    state: touch
+    owner: root
+    group: root
+    mode: "0640"
+    modification_time: preserve
+    access_time: preserve
+
+- name: Install logrotate for suvd-workspace backup log
+  delegate_to: andromon
+  become: true
+  copy:
+    dest: /etc/logrotate.d/backup-suvd-workspace
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      /var/log/backup-suvd-workspace.log {
+          weekly
+          rotate 8
+          compress
+          missingok
+          notifempty
+          copytruncate
+      }
+
+- name: Ensure backup destination exists on andromon
+  delegate_to: andromon
+  become: true
+  file:
+    path: "{{ suvd_workspace_backup_dest }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Reload systemd on andromon if backup units changed
+  delegate_to: andromon
+  become: true
+  systemd:
+    daemon_reload: true
+  when: suvd_backup_service.changed or suvd_backup_timer.changed
+
+- name: Enable and start suvd-workspace backup timer on andromon
+  delegate_to: andromon
+  become: true
+  systemd:
+    name: backup-suvd-workspace.timer
+    enabled: true
+    state: started

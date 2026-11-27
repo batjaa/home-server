@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Pull /opt/docker/data/suvd-workspace from wormmon onto andromon's backup pool.
+# Triggered by backup-suvd-workspace.timer. Safe to run by hand.
+set -euo pipefail
+
+SRC_HOST="{{ hostvars['wormmon']['ansible_host'] }}"
+SRC_USER="{{ hostvars['wormmon']['username'] | default(suvd_workspace_backup_user) }}"
+SRC_PORT="{{ suvd_workspace_backup_ssh_port }}"
+KEY="{{ suvd_workspace_backup_key_dir }}/id_ed25519"
+DEST="{{ suvd_workspace_backup_dest }}"
+LOCKFILE=/var/run/backup-suvd-workspace.lock
+LOGFILE=/var/log/backup-suvd-workspace.log
+
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOGFILE" >&2; }
+
+exec 200>"$LOCKFILE"
+flock -n 200 || { log "another suvd-workspace backup already running, exiting"; exit 0; }
+
+if [[ ! -f "$KEY" ]]; then
+  log "ERROR: backup SSH key missing at $KEY"
+  exit 2
+fi
+
+if ! mountpoint -q /mnt/backup_pool; then
+  log "ERROR: /mnt/backup_pool is not mounted; aborting"
+  exit 2
+fi
+
+mkdir -p "$DEST"
+
+log "starting rsync from ${SRC_USER}@${SRC_HOST}:suvd-workspace -> ${DEST}"
+
+# rrsync -ro on wormmon restricts the session to the workspace volume.
+# The client therefore uses a remote path of '.' (the forced root).
+if rsync -aHAX --delete --numeric-ids --info=stats2 \
+    -e "ssh -i ${KEY} -p ${SRC_PORT} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile={{ suvd_workspace_backup_key_dir }}/known_hosts" \
+    "${SRC_USER}@${SRC_HOST}:." \
+    "${DEST}/" >>"$LOGFILE" 2>&1; then
+  log "rsync finished ok"
+  exit 0
+else
+  rc=$?
+  log "ERROR: rsync failed with status ${rc}"
+  exit "$rc"
+fi

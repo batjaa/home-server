@@ -1,0 +1,20 @@
+---
+container_name: suvd-workspace
+suvd_workspace_image: "lscr.io/linuxserver/webtop:ubuntu-xfce"
+suvd_workspace_port: 3015
+suvd_workspace_dir: "{{ docker_dir }}/suvd-workspace"
+suvd_workspace_network: suvd-net
+# Isolated from Coolify's 10.0.0.0/8 networks on wormmon.
+suvd_workspace_subnet: "172.30.80.0/24"
+suvd_workspace_memory: "3g"
+suvd_workspace_cpus: 2.0
+suvd_workspace_shm_size: "1g"
+suvd_workspace_title: "Suvd workspace"
+suvd_workspace_public_host: "suvd.{{ host }}"
+
+# Nightly pull from wormmon onto andromon's backup pool.
+suvd_workspace_backup_dest: /mnt/backup_pool/_suvd_workspace
+suvd_workspace_backup_schedule: "03:30"
+suvd_workspace_backup_key_dir: /etc/suvd-workspace-backup
+suvd_workspace_backup_user: "{{ username }}"
+suvd_workspace_backup_ssh_port: 22

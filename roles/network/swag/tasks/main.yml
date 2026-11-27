@@ -44,6 +44,12 @@
     - "templates/proxy-confs/*.j2"
   notify: restart swag
 
+- name: Configure public suvd workspace vhost and basic auth
+  include_tasks: suvd.yml
+  when: hostvars['wormmon']['enable_suvd_workspace'] | default(false) | bool
+  tags:
+    - suvd-workspace
+
 - name: Make sure the SWAG container is running
   docker_container:
     name: swag

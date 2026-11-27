@@ -31,6 +31,7 @@ ansible -m debug -a "var=<key>" <host>
 | `nextcloud.batjaa.site` | Nextcloud |
 | `photos.batjaa.site` | PhotoPrism |
 | `request.batjaa.site` | Seerr (friend-facing request UI; successor to Overseerr/Jellyseerr) |
+| `suvd.batjaa.site` | Suvd workspace (Webtop desktop, dual basic auth) |
 
 ### Internal-only (Pi-hole local DNS, no Cloudflare CNAME)
 
@@ -492,6 +493,78 @@ see new files on its own. Two config-managed mechanisms cover it:
 
 ---
 
+
+## Suvd workspace: `https://suvd.batjaa.site` (public, dual basic auth)
+
+Isolated Linux desktop (linuxserver Webtop + Chrome) on `wormmon` for
+Suvd's resale listings (Vinted, eBay, and similar). It is not a Coolify
+app. The role is `roles/containers/services/suvd-workspace`.
+
+**Auth:** two different passwords, both generated at deploy and stored in
+the Ansible vault (and 1Password). Never commit or paste them.
+
+- SWAG HTTP basic auth at the vhost. User and password live in
+  `host_vars/andromon/secret.yml` as `suvd_workspace_swag_user` and
+  `suvd_workspace_swag_password`. The htpasswd file is
+  `/opt/docker/data/swag/nginx/.htpasswd_suvd` (bcrypt).
+- Webtop `CUSTOM_USER` / `PASSWORD` on the container. Values live in
+  `host_vars/wormmon/secret.yml` as `suvd_workspace_webtop_user` and
+  `suvd_workspace_webtop_password`.
+- SWAG fail2ban jail `nginx-http-auth` is already enabled and will ban
+  repeated 401s against this vhost. A modest request-flood cap
+  (`limit_req` 30r/s, `limit_conn` 32) is also in the vhost.
+- Sharing links and passwordless sudo are disabled in the container.
+
+**Auto-configured:**
+
+- Container on wormmon, bound only to `192.168.50.40:3015`, data in
+  `/opt/docker/data/suvd-workspace`, Docker network `suvd-net`
+  (`172.30.80.0/24`). No Docker socket, no other volumes.
+- Egress rules on wormmon (`suvd-workspace-egress.service`) allow DNS
+  and the public internet, and drop LAN / other Docker networks.
+- SWAG vhost on andromon, Cloudflare CNAME `suvd` → `ddns.batjaa.site`
+  (`proxied: false`), Pi-hole split DNS to andromon.
+- Nightly 03:30 rsync from wormmon to `/mnt/backup_pool/_suvd_workspace`
+  on andromon, using a dedicated SSH key that can only run
+  `rrsync -ro` on that volume.
+- Homepage tile (andromon).
+
+**Manual / optional:**
+
+- Add an Uptime Kuma monitor at `https://status.batjaa.site` for
+  `https://suvd.batjaa.site`. Treat HTTP 401 as up (auth challenge
+  without credentials). Subscribe it to the Postmark notification.
+- Suvd signs into Vinted and other sites inside the desktop herself.
+  eBay listings should use the official Sell/Inventory API once keys
+  exist; do not register those keys until she is ready. Browser logins
+  live in the persisted Chrome profile and will be copied by the nightly
+  backup, so keep the backup volume private.
+- After adding the split DNS record, flush client DNS before testing.
+
+
+**eBay API (not registered yet):** when you are ready, Suvd should use her
+eBay seller account to get production keys. Do not reuse a personal
+developer sandbox keyset for live listings.
+
+1. Sign in at https://developer.ebay.com/ with the eBay account that will
+   own the listings, or create a developer account attached to it.
+2. Create an application and a **production** keyset (App ID, Cert ID,
+   Dev ID, and client secret). Keep the sandbox keyset for tests only.
+3. Request access to the Sell APIs, at least Inventory. Account and
+   Fulfillment are usually needed later for policies, orders, and
+   shipping.
+4. Configure OAuth 2.0 (authorization code grant, not client
+   credentials). The seller must approve scopes such as
+   `https://api.ebay.com/oauth/api_scope/sell.inventory` and
+   `https://api.ebay.com/oauth/api_scope/sell.inventory.readonly`.
+5. Complete any eBay App Check / marketplace-account-deletion
+   requirements if production access is held for review.
+6. Store the production client id, client secret, and the user's refresh
+   token in the Ansible vault. Do not put them in the Webtop profile
+   or in git.
+
+**Toggle:** `enable_suvd_workspace: true` in `host_vars/wormmon/vars.yml`.
+
 ## AI / agents
 
 ### Ollama — `https://ollama.batjaa.site`
@@ -699,3 +772,5 @@ human-only steps you'll have to redo:
   `192.168.50.10`
 - [ ] Cloudflare apex `batjaa.site` A record + MX records (Hover) — these
   predate our `cloudflare_records:` and aren't tracked
+- [ ] Suvd workspace passwords (SWAG + Webtop) if
+  `host_vars/*/secret.yml` and the 1Password login item are also gone

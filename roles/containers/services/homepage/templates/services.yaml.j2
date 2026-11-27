@@ -76,6 +76,15 @@
           username: {{ nextcloud_admin_user | default('batjaa') }}
           password: {{ nextcloud_admin_password }}
 
+{% if hostvars['wormmon']['enable_suvd_workspace'] | default(false) | bool %}
+- Family:
+    - Suvd workspace:
+        icon: mdi-laptop
+        href: https://suvd.batjaa.site
+        description: isolated desktop for resale listings
+        siteMonitor: http://{{ hostvars['wormmon']['ansible_host'] }}:{{ hostvars['wormmon']['suvd_workspace_port'] | default(3015) }}/
+{% endif %}
+
 - Automation:
 {% if enable_homeassistant | default(false) | bool %}
     - Home Assistant:

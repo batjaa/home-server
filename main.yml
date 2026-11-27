@@ -332,6 +332,12 @@
             - containers
         when: enable_coolify | default(false) | bool
 
+      - role: containers/services/suvd-workspace
+        tags:
+            - suvd-workspace
+            - containers
+        when: enable_suvd_workspace | default(false) | bool
+
       #
       # Agents (chat-callable tool servers)
       #

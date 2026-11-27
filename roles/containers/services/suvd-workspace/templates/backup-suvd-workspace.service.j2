@@ -1,0 +1,12 @@
+[Unit]
+Description=Nightly rsync of suvd-workspace from wormmon to backup pool
+After=local-fs.target network-online.target
+RequiresMountsFor=/mnt/backup_pool
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/backup-suvd-workspace
+StandardOutput=journal
+StandardError=journal
+Nice=10
+IOSchedulingClass=idle

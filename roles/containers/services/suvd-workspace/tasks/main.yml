@@ -1,0 +1,115 @@
+---
+- name: Assert Webtop basic-auth secrets exist
+  assert:
+    that:
+      - suvd_workspace_webtop_user is defined
+      - suvd_workspace_webtop_password is defined
+      - suvd_workspace_webtop_user | length > 0
+      - suvd_workspace_webtop_password | length > 0
+    fail_msg: >-
+      suvd_workspace_webtop_user and suvd_workspace_webtop_password must be
+      set in host_vars/wormmon/secret.yml
+  no_log: true
+
+- name: Ensure isolated suvd-net exists
+  community.docker.docker_network:
+    name: "{{ suvd_workspace_network }}"
+    driver: bridge
+    enable_ipv6: false
+    ipam_config:
+      - subnet: "{{ suvd_workspace_subnet }}"
+    state: present
+
+- name: Ensure suvd-workspace data directories exist
+  file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ username }}"
+    group: users
+    mode: "0750"
+  loop:
+    - "{{ suvd_workspace_dir }}"
+    - "{{ suvd_workspace_dir }}/custom-cont-init.d"
+
+- name: Install Chrome bootstrap script
+  copy:
+    src: 10-install-chrome.sh
+    dest: "{{ suvd_workspace_dir }}/custom-cont-init.d/10-install-chrome.sh"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install suvd-net egress isolation script
+  copy:
+    src: suvd-workspace-egress.sh
+    dest: /usr/local/sbin/suvd-workspace-egress
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install suvd-net egress systemd unit
+  template:
+    src: suvd-workspace-egress.service.j2
+    dest: /etc/systemd/system/suvd-workspace-egress.service
+    owner: root
+    group: root
+    mode: "0644"
+  register: suvd_egress_unit
+  notify: []  # applied explicitly below so the first deploy is not delayed
+
+- name: Reload systemd if egress unit changed
+  systemd:
+    daemon_reload: true
+  when: suvd_egress_unit.changed
+
+- name: Enable and start suvd-net egress isolation
+  systemd:
+    name: suvd-workspace-egress.service
+    enabled: true
+    state: started
+
+- name: Apply suvd-net egress rules now
+  command: /usr/local/sbin/suvd-workspace-egress
+  changed_when: false
+
+- name: Make sure the suvd-workspace container is running
+  community.docker.docker_container:
+    name: "{{ container_name }}"
+    image: "{{ suvd_workspace_image }}"
+    pull: true
+    state: started
+    restart_policy: unless-stopped
+    network_mode: bridge
+    networks:
+      - name: "{{ suvd_workspace_network }}"
+    networks_cli_compatible: true
+    purge_networks: true
+    published_ports:
+      - "{{ ansible_host }}:{{ suvd_workspace_port }}:3000"
+    volumes:
+      - "{{ suvd_workspace_dir }}:/config"
+    env:
+      PUID: "{{ guid }}"
+      PGID: "{{ guid }}"
+      TZ: "{{ timezone }}"
+      CUSTOM_USER: "{{ suvd_workspace_webtop_user }}"
+      PASSWORD: "{{ suvd_workspace_webtop_password }}"
+      TITLE: "{{ suvd_workspace_title }}"
+      DISABLE_SUDO: "true"
+      SELKIES_ENABLE_SHARING: "false"
+      SELKIES_ENABLE_SHARED: "false"
+      SELKIES_ALLOWED_ORIGINS: "https://{{ suvd_workspace_public_host }}"
+    memory: "{{ suvd_workspace_memory }}"
+    cpus: "{{ suvd_workspace_cpus }}"
+    shm_size: "{{ suvd_workspace_shm_size }}"
+  no_log: true
+
+- name: Wait for Webtop HTTP port on the LAN bind
+  ansible.builtin.wait_for:
+    host: "{{ ansible_host }}"
+    port: "{{ suvd_workspace_port }}"
+    delay: 5
+    timeout: 180
+
+- name: Include backup tasks (andromon pull + wormmon rrsync key)
+  include_tasks: backup.yml

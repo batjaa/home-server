@@ -1,0 +1,13 @@
+[Unit]
+Description=Egress isolation for suvd-workspace Docker network
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=SUVD_WORKSPACE_SUBNET={{ suvd_workspace_subnet }}
+ExecStart=/usr/local/sbin/suvd-workspace-egress
+
+[Install]
+WantedBy=multi-user.target

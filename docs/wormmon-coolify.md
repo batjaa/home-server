@@ -693,3 +693,10 @@ disabled. Original site configurations and data remain intact; the removed
 symlink mapping is `/root/coolify-migrated-websites-disabled.json` on `tinker-box`.
 The old Neo4j container is stopped with restart policy `no`. Staging and the
 unmigrated Tipped site retain their original Nginx routes.
+
+## Exception: Suvd workspace
+
+`suvd-workspace` is an Ansible-managed Webtop container on this host (not
+a Coolify app). It uses its own Docker network and volume, is not
+attached to Coolify networks, and is proxied publicly as
+`suvd.batjaa.site` through SWAG on andromon. See `docs/services.md`.

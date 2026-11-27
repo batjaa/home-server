@@ -1,0 +1,45 @@
+---
+# Public suvd.batjaa.site vhost: SWAG basic auth + fail2ban (nginx-http-auth)
+# + a modest request flood cap. The Webtop container has its own password too.
+
+- name: Assert SWAG basic-auth secrets exist
+  assert:
+    that:
+      - suvd_workspace_swag_user is defined
+      - suvd_workspace_swag_password is defined
+      - suvd_workspace_swag_user | length > 0
+      - suvd_workspace_swag_password | length > 0
+    fail_msg: >-
+      suvd_workspace_swag_user and suvd_workspace_swag_password must be
+      set in host_vars/andromon/secret.yml
+  no_log: true
+
+- name: Install suvd workspace htpasswd (bcrypt)
+  community.general.htpasswd:
+    path: "{{ docker_dir }}/swag/nginx/.htpasswd_suvd"
+    name: "{{ suvd_workspace_swag_user }}"
+    password: "{{ suvd_workspace_swag_password }}"
+    crypt_scheme: bcrypt
+    owner: "{{ username }}"
+    group: users
+    mode: "0600"
+  no_log: true
+  notify: restart swag
+
+- name: Install suvd request-flood zone (http context)
+  template:
+    src: suvd-limit-req.conf.j2
+    dest: "{{ docker_dir }}/swag/nginx/site-confs/suvd-limit-req.conf"
+    owner: "{{ username }}"
+    group: users
+    mode: "0644"
+  notify: restart swag
+
+- name: Install suvd workspace proxy config
+  template:
+    src: suvd.subdomain.conf.j2
+    dest: "{{ docker_dir }}/swag/nginx/proxy-confs/suvd.subdomain.conf"
+    owner: "{{ username }}"
+    group: users
+    mode: "0644"
+  notify: restart swag
