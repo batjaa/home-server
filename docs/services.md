@@ -494,27 +494,24 @@ see new files on its own. Two config-managed mechanisms cover it:
 ---
 
 
-## Suvd workspace: `https://suvd.batjaa.site` (public, form login + Webtop password)
+## Suvd workspace: `https://suvd.batjaa.site` (public, form login)
 
 Isolated Linux desktop (linuxserver Webtop + Chrome) on `wormmon` for
 Suvd's resale listings (Vinted, eBay, and similar). It is not a Coolify
 app. The role is `roles/containers/services/suvd-workspace`.
 
-**Auth:** two different passwords, both generated at deploy and stored in
-the Ansible vault (and 1Password). Never commit or paste them.
+**Auth:** a form-login page at `https://suvd.batjaa.site/_suvd-auth/login`,
+served by a localhost `suvd-auth` service on andromon. The browser
+keeps a 30-day `Secure`/`HttpOnly` cookie after a successful sign-in.
+Username and password are the existing
+`suvd_workspace_swag_user` / `suvd_workspace_swag_password` values in
+`host_vars/andromon/secret.yml` (and the 1Password login
+`suvd.batjaa.site` in the Family vault). The bcrypt htpasswd file is
+`/opt/docker/data/swag/nginx/.htpasswd_suvd`. Webtop's own HTTP basic
+auth is disabled (no `PASSWORD` env, no browser popup). The published
+Webtop port on wormmon is firewalled so only andromon (and wormmon
+itself) can reach it. Never commit or paste credentials.
 
-- A form-login page at `https://suvd.batjaa.site/_suvd-auth/login`,
-  served by a localhost `suvd-auth` service on andromon. The browser
-  keeps a 30-day `Secure`/`HttpOnly` cookie after a successful sign-in.
-  Username and password are the existing
-  `suvd_workspace_swag_user` / `suvd_workspace_swag_password` values in
-  `host_vars/andromon/secret.yml` (and the 1Password login
-  `suvd.batjaa.site` in the Family vault). The bcrypt htpasswd file is
-  `/opt/docker/data/swag/nginx/.htpasswd_suvd`.
-- After the form login, Webtop still asks for its own
-  `CUSTOM_USER` / `PASSWORD`. Those live in
-  `host_vars/wormmon/secret.yml` as `suvd_workspace_webtop_user` and
-  `suvd_workspace_webtop_password`.
 - The login form is rate-limited (`suvd_login` 8 r/m). The desktop
   session keeps a modest flood cap (`limit_req` 30 r/s, `limit_conn`
   32). Failed form logins return HTTP 401.
@@ -522,11 +519,12 @@ the Ansible vault (and 1Password). Never commit or paste them.
 
 **Auto-configured:**
 
-- Container on wormmon, bound only to `192.168.50.40:3015`, data in
+- Container on wormmon, bound to `192.168.50.40:3015` and limited to andromon, data in
   `/opt/docker/data/suvd-workspace`, Docker network `suvd-net`
   (`172.30.80.0/24`). No Docker socket, no other volumes.
-- Egress rules on wormmon (`suvd-workspace-egress.service`) allow DNS
-  and the public internet, and drop LAN / other Docker networks.
+- Isolation rules on wormmon (`suvd-workspace-egress.service`) allow DNS
+  and the public internet, drop LAN / other Docker networks, and allow
+  inbound Webtop access only from andromon (and wormmon itself).
 - SWAG vhost on andromon, Cloudflare CNAME `suvd` → `ddns.batjaa.site`
   (`proxied: false`), Pi-hole split DNS to andromon.
 - Nightly 03:30 rsync from wormmon to `/mnt/backup_pool/_suvd_workspace`
@@ -537,8 +535,8 @@ the Ansible vault (and 1Password). Never commit or paste them.
 **Manual / optional:**
 
 - Add an Uptime Kuma monitor at `https://status.batjaa.site` for
-  `https://suvd.batjaa.site`. Treat HTTP 401 as up (auth challenge
-  without credentials). Subscribe it to the Postmark notification.
+  `https://suvd.batjaa.site`. Treat HTTP 302 (redirect to the form
+  login) as up when unauthenticated. Subscribe it to the Postmark notification.
 - Suvd signs into Vinted and other sites inside the desktop herself.
   eBay listings should use the official Sell/Inventory API once keys
   exist; do not register those keys until she is ready. Browser logins
@@ -777,5 +775,5 @@ human-only steps you'll have to redo:
   `192.168.50.10`
 - [ ] Cloudflare apex `batjaa.site` A record + MX records (Hover) — these
   predate our `cloudflare_records:` and aren't tracked
-- [ ] Suvd workspace passwords (SWAG + Webtop) if
+- [ ] Suvd workspace form-login password if
   `host_vars/*/secret.yml` and the 1Password login item are also gone

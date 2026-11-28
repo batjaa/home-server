@@ -7,6 +7,7 @@ Requires=docker.service
 Type=oneshot
 RemainAfterExit=yes
 Environment=SUVD_WORKSPACE_SUBNET={{ suvd_workspace_subnet }}
+Environment=SUVD_WORKSPACE_INGRESS_ALLOW={{ suvd_workspace_ingress_allow }}
 ExecStart=/usr/local/sbin/suvd-workspace-egress
 
 [Install]

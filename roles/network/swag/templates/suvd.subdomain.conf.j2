@@ -1,7 +1,8 @@
 # Reverse proxy: suvd.{{ host }} → wormmon:{{ hostvars['wormmon']['suvd_workspace_port'] | default(3015) }}
-# Public Webtop desktop. Dual auth: form login (suvd-auth on 127.0.0.1) plus
-# the Webtop password. Do not include proxy.conf here: it sets 240s proxy
-# timeouts and would conflict if we also set Selkies websocket timeouts.
+# Public Webtop desktop. Form login via suvd-auth on 127.0.0.1; Webtop
+# HTTP basic auth is disabled so the browser never sees a popup. Do not
+# include proxy.conf here: it sets 240s proxy timeouts and would conflict
+# if we also set Selkies websocket timeouts.
 
 server {
     listen 443 ssl;

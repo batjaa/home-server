@@ -1,14 +1,11 @@
 ---
-- name: Assert Webtop basic-auth secrets exist
+- name: Assert the Webtop desktop username exists
   assert:
     that:
       - suvd_workspace_webtop_user is defined
-      - suvd_workspace_webtop_password is defined
       - suvd_workspace_webtop_user | length > 0
-      - suvd_workspace_webtop_password | length > 0
     fail_msg: >-
-      suvd_workspace_webtop_user and suvd_workspace_webtop_password must be
-      set in host_vars/wormmon/secret.yml
+      suvd_workspace_webtop_user must be set in host_vars/wormmon/secret.yml
   no_log: true
 
 - name: Ensure isolated suvd-net exists
@@ -77,12 +74,32 @@
   command: /usr/local/sbin/suvd-workspace-egress
   changed_when: false
 
+- name: Check whether the running container still has a PASSWORD env
+  ansible.builtin.shell: |
+    python3 -c '
+    import json, subprocess, sys
+    name = sys.argv[1]
+    try:
+        data = json.loads(subprocess.check_output(["docker", "inspect", name]))
+    except subprocess.CalledProcessError:
+        print("no")
+        raise SystemExit(0)
+    env = data[0].get("Config", {}).get("Env") or []
+    present = any(e.startswith("PASSWORD=") and e.split("=", 1)[1] for e in env)
+    print("yes" if present else "no")
+    ' {{ container_name | quote }}
+  register: suvd_webtop_has_password_env
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
 - name: Make sure the suvd-workspace container is running
   community.docker.docker_container:
     name: "{{ container_name }}"
     image: "{{ suvd_workspace_image }}"
     pull: true
     state: started
+    recreate: "{{ suvd_webtop_has_password_env.stdout | default('') | trim == 'yes' }}"
     restart_policy: unless-stopped
     network_mode: bridge
     networks:
@@ -99,8 +116,8 @@
       PGID: "{{ guid }}"
       TZ: "{{ timezone }}"
       CUSTOM_USER: "{{ suvd_workspace_webtop_user }}"
-      PASSWORD: "{{ suvd_workspace_webtop_password }}"
       TITLE: "{{ suvd_workspace_title }}"
+      SELKIES_ENABLE_BASIC_AUTH: "false"
       DISABLE_SUDO: "true"
       SELKIES_ENABLE_SHARING: "false"
       SELKIES_ENABLE_SHARED: "false"

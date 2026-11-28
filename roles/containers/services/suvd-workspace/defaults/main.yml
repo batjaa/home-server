@@ -24,3 +24,6 @@ suvd_workspace_auth_port: 4181
 suvd_workspace_auth_secret_file: /etc/suvd-auth/session-secret
 suvd_workspace_auth_ttl_days: 30
 
+
+# Hosts allowed to reach the published Webtop port (andromon SWAG + wormmon itself).
+suvd_workspace_ingress_allow: "{{ hostvars['andromon']['ansible_host'] | default('192.168.50.20') }} {{ ansible_host }}"
