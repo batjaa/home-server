@@ -125,6 +125,11 @@
     memory: "{{ suvd_workspace_memory }}"
     cpus: "{{ suvd_workspace_cpus }}"
     shm_size: "{{ suvd_workspace_shm_size }}"
+    # linuxserver recommends seccomp=unconfined for Chromium in Webtop.
+    # Applying this recreates the container — leave it unapplied until an
+    # approved recreate. The Chrome wrapper still uses --no-sandbox until then.
+    security_opts:
+      - seccomp=unconfined
   no_log: true
 
 - name: Detach suvd-workspace from the default Docker bridge

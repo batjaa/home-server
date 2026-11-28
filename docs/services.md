@@ -31,7 +31,7 @@ ansible -m debug -a "var=<key>" <host>
 | `nextcloud.batjaa.site` | Nextcloud |
 | `photos.batjaa.site` | PhotoPrism |
 | `request.batjaa.site` | Seerr (friend-facing request UI; successor to Overseerr/Jellyseerr) |
-| `suvd.batjaa.site` | Suvd workspace (Webtop desktop, form login + Webtop password) |
+| `suvd.batjaa.site` | Suvd workspace (Webtop desktop, form login) |
 
 ### Internal-only (Pi-hole local DNS, no Cloudflare CNAME)
 
@@ -516,6 +516,12 @@ itself) can reach it. Never commit or paste credentials.
   session keeps a modest flood cap (`limit_req` 30 r/s, `limit_conn`
   32). Failed form logins return HTTP 401.
 - Sharing links and passwordless sudo are disabled in the container.
+- Google Chrome is launched through `/usr/local/bin/wrapped-google-chrome`
+  (same pattern as linuxserver's `wrapped-chromium`) so the XFCE icon,
+  menu, and `xdg-open` work inside the container. A desktop shortcut is
+  installed at `~/Desktop`. `security_opt: seccomp=unconfined` is in the
+  role for a later approved recreate; until then the wrapper adds
+  `--no-sandbox --test-type`.
 
 **Auto-configured:**
 
