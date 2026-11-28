@@ -146,4 +146,12 @@
     timeout: 180
 
 - name: Include backup tasks (andromon pull + wormmon rrsync key)
-  include_tasks: backup.yml
+  include_tasks:
+    file: backup.yml
+    apply:
+      tags:
+        - suvd-workspace
+        - suvd-workspace-backup
+  tags:
+    - suvd-workspace
+    - suvd-workspace-backup

@@ -32,14 +32,24 @@ log "starting rsync from ${SRC_USER}@${SRC_HOST}:suvd-workspace -> ${DEST}"
 
 # rrsync -ro on wormmon restricts the session to the workspace volume.
 # The client therefore uses a remote path of '.' (the forced root).
-if rsync -aHAX --delete --numeric-ids --info=stats2 \
+# Exclude transient GVFS metadata so a vanished file does not fail the run
+# (rsync exit 24). Capture rsync's status explicitly under set -e / pipefail.
+set +e
+rsync -aHAX --delete --numeric-ids --info=stats2 \
+    --exclude='/.local/share/gvfs-metadata/' \
     -e "ssh -i ${KEY} -p ${SRC_PORT} -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile={{ suvd_workspace_backup_key_dir }}/known_hosts" \
     "${SRC_USER}@${SRC_HOST}:." \
-    "${DEST}/" >>"$LOGFILE" 2>&1; then
+    "${DEST}/" >>"$LOGFILE" 2>&1
+rc=$?
+set -e
+
+if [[ "${rc}" -eq 0 ]]; then
   log "rsync finished ok"
   exit 0
+elif [[ "${rc}" -eq 24 ]]; then
+  log "WARNING: rsync reported vanished files (status 24); treating as success"
+  exit 0
 else
-  rc=$?
   log "ERROR: rsync failed with status ${rc}"
-  exit "$rc"
+  exit "${rc}"
 fi
