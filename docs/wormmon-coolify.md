@@ -651,6 +651,26 @@ token value saved in 1Password. Revoke any superseded token from the UI once
 you regain access.
 
 
+## Home bar inventory (`bar.batjaa.site`)
+
+Home bar stock tracker, Coolify application `rxpqark5lt72kxf9h4tqys6u`
+(project `wpjjpngitov8la3jt2vzrgar`) from `batjaa/bar` `main` on wormmon.
+Node 24 + SQLite; persistent volume `rxpqark5lt72kxf9h4tqys6u-bar-data`
+mounted at `/data` (`bar.db` and `photos/`). Health check `/healthz`.
+No app auth in v1 (home use).
+
+Edge follows the standard home-lab pattern:
+
+- Cloudflare DNS-only CNAME `bar` → `ddns.batjaa.site` (`proxied: false`)
+- Pi-hole split DNS `bar.batjaa.site` → `192.168.50.20` (andromon)
+- SWAG vhost `bar.subdomain.conf` on andromon, copied from
+  `diagram.subdomain.conf` with only `server_name` changed, proxying HTTPS
+  to wormmon:443
+
+The live SWAG vhost was installed and nginx reloaded in place (no restart).
+The template is `roles/network/swag/templates/proxy-confs/bar.subdomain.conf.j2`.
+The local tentomon `pihole_split_dns` list should include `bar.batjaa.site`.
+
 ## Additional production apps
 
 These apps use `coolify-production-apps.subdomain.conf.j2` and share the
