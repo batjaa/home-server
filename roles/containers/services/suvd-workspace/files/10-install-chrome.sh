@@ -64,6 +64,36 @@ EOF
   chmod "$mode" "$dest"
 }
 
+# Keep the Chrome profile in a non-default directory so remote debugging works.
+# Moves an existing default profile once; never overwrites an existing one.
+setup_cdp_profile_dir() {
+  local cfg="${DESKTOP_HOME}/.config"
+  local default_dir="${cfg}/google-chrome"
+  local profile_dir="${cfg}/google-chrome-profile"
+
+  install -d -o "$DESKTOP_USER" -g "$DESKTOP_USER" -m 0700 "$cfg"
+
+  if [ -L "$default_dir" ]; then
+    return 0
+  fi
+  if [ -d "$default_dir" ]; then
+    if [ -e "$profile_dir" ]; then
+      echo "[custom-init] google-chrome and google-chrome-profile both exist; leaving Chrome profile layout unchanged"
+      return 0
+    fi
+    if pgrep -f '/opt/google/chrome/chrome' >/dev/null 2>&1; then
+      echo "[custom-init] Chrome is running; moving its profile on next container start"
+      return 0
+    fi
+    mv "$default_dir" "$profile_dir"
+  elif [ ! -e "$profile_dir" ]; then
+    install -d -o "$DESKTOP_USER" -g "$DESKTOP_USER" -m 0700 "$profile_dir"
+  fi
+  ln -s google-chrome-profile "$default_dir"
+  chown -h "$DESKTOP_USER:$DESKTOP_USER" "$default_dir"
+  echo "[custom-init] Chrome profile at ${profile_dir} (default path symlinked)"
+}
+
 install_wrapper_and_launchers() {
   if [ ! -x "$CHROME_BIN" ]; then
     echo "[custom-init] Chrome binary missing, skipping wrapper"
@@ -78,13 +108,23 @@ BIN=/opt/google/chrome/google-chrome
 
 # Only clear stale locks when Chrome is not already running.
 if ! pgrep -f '/opt/google/chrome/chrome' >/dev/null 2>&1; then
-  rm -f "${HOME}/.config/google-chrome/Singleton"*
+  rm -f "${HOME}/.config/google-chrome-profile/Singleton"*
+fi
+
+# Remote debugging for listing automation, reachable on 127.0.0.1 inside this
+# container only. Chrome 136+ ignores --remote-debugging-port on the default
+# data directory (it resolves symlinks), so the profile lives in the
+# non-default google-chrome-profile directory; ~/.config/google-chrome is a
+# symlink to it.
+CDP_ARGS=()
+if [ -d "${HOME}/.config/google-chrome-profile" ]; then
+  CDP_ARGS=(--user-data-dir="${HOME}/.config/google-chrome-profile" --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222)
 fi
 
 if grep -q 'Seccomp:[[:space:]]*0' /proc/1/status; then
-  exec "$BIN" --password-store=basic "$@"
+  exec "$BIN" --password-store=basic "${CDP_ARGS[@]}" "$@"
 else
-  exec "$BIN" --password-store=basic --no-sandbox --test-type "$@"
+  exec "$BIN" --password-store=basic --no-sandbox --test-type "${CDP_ARGS[@]}" "$@"
 fi
 EOF
   chmod 0755 "$WRAPPER"
@@ -153,4 +193,5 @@ PY
 }
 
 install_chrome_if_needed
+setup_cdp_profile_dir
 install_wrapper_and_launchers
