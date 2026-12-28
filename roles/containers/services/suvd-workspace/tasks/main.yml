@@ -41,6 +41,17 @@
     group: root
     mode: "0755"
 
+- name: Install listings bridge start hook
+  # Starts the read-only listings worker from batjaa/suvd-listings (bridge/).
+  # Copying the hook does not restart suvd-workspace. The worker files
+  # themselves are installed by bridge/install.sh in that repo.
+  copy:
+    src: 80-listings
+    dest: "{{ suvd_workspace_dir }}/custom-cont-init.d/80-listings"
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Install suvd-net egress isolation script
   copy:
     src: suvd-workspace-egress.sh

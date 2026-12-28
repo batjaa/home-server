@@ -1,0 +1,23 @@
+#!/bin/sh
+# LinuxServer custom init. The background process drops privileges before
+# reading any files from the user's persistent automation directory.
+set -eu
+cd /
+exec_as=/command/s6-setuidgid
+[ -x "$exec_as" ] || exec_as=$(command -v s6-setuidgid)
+"$exec_as" abc /lsiopy/bin/python3 -B -c 'from websockets.sync.client import connect; import sqlite3'
+"$exec_as" abc /bin/sh -c '
+  set -eu
+  umask 077
+  cd /config/automation || exit 1
+  exec 9>listings-supervisor.lock
+  flock -n 9 || exit 0
+  exec >>listings.log 2>&1
+  while :; do
+    VINTED_WRITES=no
+    if [ -f listings-writes-enabled ]; then VINTED_WRITES=yes; fi
+    export VINTED_WRITES
+    /lsiopy/bin/python3 -B worker.py || :
+    sleep 10
+  done
+' </dev/null >/dev/null 2>&1 &
